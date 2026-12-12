@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="es" data-type="software" data-radius="sharp">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>Centro de control ferroviario · Renfe AVE</title>
+    <meta name="description" content="Posiciones publicadas de trenes Renfe AVE y sus recorridos reales sobre la red ferroviaria." />
+    <meta name="site-kind" content="software" />
+    <meta name="page-type" content="software" />
+    <meta name="theme-color" content="#172330" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="vendor-leaflet.css" />
+    <link rel="stylesheet" href="vendor/quikchat/quikchat.min.css" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <section class="startup-screen" id="startup-screen" aria-live="polite" aria-label="Estado de inicio">
+      <div class="startup-card">
+        <div class="startup-mark" aria-hidden="true"><span></span><span></span><span></span></div>
+        <p class="startup-eyebrow">CENTRO DE CONTROL · INICIALIZANDO</p>
+        <h2>Preparando la estación</h2>
+        <p class="startup-summary" id="startup-summary">Comprobando los servicios…</p>
+        <ol class="startup-steps" id="startup-steps"></ol>
+        <small class="startup-note">La vista se abrirá cuando los servicios estén listos.</small>
+      </div>
+    </section>
+    <header class="topbar">
+      <h1>Centro de control · Renfe AVE</h1>
+      <div class="system-summary" id="stats" aria-live="polite">
+        <div class="connection-state"><span class="connection-dot" aria-hidden="true"></span><b id="backend-status">Conectando con el backend…</b></div>
+        <small id="stats-details">Mapa local disponible</small>
+      </div>
+    </header>
+    <main>
+      <section class="map-wrap">
+        <div id="map" role="region" aria-label="Mapa de España con vías físicas, recorridos y trenes AVE Renfe"></div>
+        <div class="legend" aria-label="Leyenda del mapa">
+          <div class="legend-routes"><i class="rail"></i><span>Rutas AVE publicadas</span></div>
+          <div class="legend-trains"><i class="train-normal"></i><i class="train-late"></i><i class="train-delayed"></i><span>Renfe AVE · demora</span></div>
+          <small class="legend-note">Cargando posiciones y recorridos oficiales…</small>
+        </div>
+      </section>
+      <aside>
+        <section class="control-rail">
+          <div class="scope-note">
+            <b>Trenes AVE en España</b>
+            <span>Posiciones Renfe vinculadas por número comercial a su recorrido real publicado.</span>
+          </div>
+          <div class="assistant-panel">
+            <div id="assistant-chat" aria-label="Conversación con el asistente"></div>
+            <div id="chat-actions" aria-live="polite"></div>
+          </div>
+        </section>
+      </aside>
+    </main>
+    <script src="vendor-leaflet.js"></script>
+    <script src="vendor/quikchat/quikchat-md.umd.min.js"></script>
+    <script type="module" src="map.js"></script>
+  </body>
+</html>
