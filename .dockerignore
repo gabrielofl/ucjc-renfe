@@ -1,0 +1,13 @@
+.env
+.env.*
+.venv/
+__pycache__/
+**/__pycache__/
+.git/
+.DS_Store
+backend/data/*
+!backend/data/sample.json
+!backend/data/network_sample.geojson
+backend/data/source_snapshots/
+backend/data/normalized/
+backend/data/chroma/
