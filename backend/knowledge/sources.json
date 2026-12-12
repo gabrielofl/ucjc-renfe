@@ -1,0 +1,37 @@
+[
+  {
+    "title": "Reglamento de Circulación Ferroviaria (RCF)",
+    "publisher": "ADIF / AESF",
+    "url": "https://cfv.adif.es/Almacen/AREA1328/PORTAL%20DE%20CONSULTAS.%20CFV/rcf/1_libro1/L1_C1a.html",
+    "format": "HTML",
+    "scope": "Regulación pública general. No sustituye los procedimientos específicos de cada operador, línea o material."
+  },
+  {
+    "title": "Reglamento de Circulación Ferroviaria consolidado (Real Decreto 664/2015)",
+    "publisher": "Boletín Oficial del Estado",
+    "url": "https://www.boe.es/buscar/pdf/2015/BOE-A-2015-8042-consolidado.pdf",
+    "format": "PDF",
+    "scope": "Normativa general pública; no es un manual de habilitación de maquinista."
+  },
+  {
+    "title": "Recomendación 4 AESF: formación del personal de conducción en situaciones de emergencia",
+    "publisher": "Agencia Estatal de Seguridad Ferroviaria",
+    "url": "https://cfv.adif.es/Almacen/AREA1328/PORTAL%20DE%20CONSULTAS.%20CFV/RCF%20NAR%20CC%20html/rcf/8_docs/fichas%20aesf/2019%20Rec%204%20AESF%20Formacion%20personal%20conduccion%20-%20situaciones%20de%20emergencia.pdf",
+    "format": "PDF",
+    "scope": "Material formativo orientativo; el propio documento indica que no reemplaza normativa ni responsabilidades de operadores."
+  },
+  {
+    "title": "Proceso de selección de maquinista: temario público del Grupo Renfe",
+    "publisher": "Renfe",
+    "url": "https://empleo.renfe.com/MA/content/MA-Proceso-Seleccion/",
+    "format": "HTML",
+    "scope": "Enumera materias y el Libro de Normas del Maquinista; no publica el texto completo de los procedimientos del libro."
+  },
+  {
+    "title": "Normativa técnica de ADIF",
+    "publisher": "ADIF",
+    "url": "https://www.adif.es/empresas-y-contratacion/normativa-tecnica",
+    "format": "HTML",
+    "scope": "Catálogo normativo. Seleccionar solo documentos de acceso público adecuados al alcance académico."
+  }
+]

@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rail-control.local/schemas/normalized-record-1.0.json",
+  "title": "Rail network normalized record",
+  "description": "Canonical source-attributed record emitted by the rail ETL. Source payloads are not stored in this record.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "record_id",
+    "run_id",
+    "source_id",
+    "source_attribution",
+    "source_license",
+    "record_type",
+    "source_entity_id",
+    "observed_at",
+    "captured_at",
+    "train_id",
+    "trip_id",
+    "route_id",
+    "lat",
+    "lon",
+    "delay_minutes",
+    "status",
+    "title",
+    "detail",
+    "product",
+    "origin",
+    "destination",
+    "next_stop",
+    "geometry",
+    "attributes"
+  ],
+  "properties": {
+    "schema_version": { "const": "1.0" },
+    "record_id": { "type": "string", "minLength": 1 },
+    "run_id": { "type": "string", "minLength": 1 },
+    "source_id": {
+      "enum": [
+        "renfe_positions",
+        "renfe_updates",
+        "renfe_alerts",
+        "radar_fleet",
+        "trenalia_trains",
+        "trenalia_incidents",
+        "renfe_gtfs_static",
+        "cnig_igr_rt"
+      ]
+    },
+    "source_attribution": { "type": "string", "minLength": 1 },
+    "source_license": { "type": "string", "minLength": 1 },
+    "record_type": {
+      "enum": ["position", "trip_update", "incident", "schedule", "infrastructure"]
+    },
+    "source_entity_id": { "type": ["string", "null"] },
+    "observed_at": { "type": ["string", "null"], "format": "date-time" },
+    "captured_at": { "type": ["string", "null"], "format": "date-time" },
+    "train_id": { "type": ["string", "null"] },
+    "trip_id": { "type": ["string", "null"] },
+    "route_id": { "type": ["string", "null"] },
+    "lat": { "type": ["number", "null"], "minimum": -90, "maximum": 90 },
+    "lon": { "type": ["number", "null"], "minimum": -180, "maximum": 180 },
+    "delay_minutes": { "type": ["number", "null"] },
+    "status": { "type": ["string", "null"] },
+    "title": { "type": ["string", "null"] },
+    "detail": { "type": ["string", "null"] },
+    "product": { "type": ["string", "null"] },
+    "origin": { "type": ["string", "null"] },
+    "destination": { "type": ["string", "null"] },
+    "next_stop": { "type": ["string", "null"] },
+    "geometry": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "required": ["type", "coordinates"],
+          "properties": {
+            "type": {
+              "enum": [
+                "Point",
+                "LineString",
+                "Polygon",
+                "MultiPoint",
+                "MultiLineString",
+                "MultiPolygon"
+              ]
+            },
+            "coordinates": { "type": "array" }
+          },
+          "additionalProperties": true
+        }
+      ]
+    },
+    "attributes": {
+      "type": "object",
+      "description": "Additional normalized, source-specific fields; never the unmodified raw payload."
+    }
+  }
+}
