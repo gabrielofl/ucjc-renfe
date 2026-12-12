@@ -1,0 +1,147 @@
+apiVersion: v1
+kind: Namespace
+metadata: { name: rail-control }
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: { name: postgres-data, namespace: rail-control }
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: { requests: { storage: 1Gi } }
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: { name: chroma-data, namespace: rail-control }
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: { requests: { storage: 1Gi } }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: postgres, namespace: rail-control }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: postgres } }
+  template:
+    metadata: { labels: { app: postgres } }
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:17-alpine
+          ports: [{ containerPort: 5432 }]
+          env:
+            - { name: POSTGRES_DB, value: rail }
+            - { name: POSTGRES_USER, value: rail }
+            - {
+                name: POSTGRES_PASSWORD,
+                valueFrom: { secretKeyRef: { name: rail-db, key: password } },
+              }
+          readinessProbe:
+            {
+              exec: { command: [sh, -c, "pg_isready -U rail -d rail"] },
+              initialDelaySeconds: 5,
+              periodSeconds: 5,
+            }
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/postgresql/data }
+            - { name: init, mountPath: /docker-entrypoint-initdb.d, readOnly: true }
+      volumes:
+        - { name: data, persistentVolumeClaim: { claimName: postgres-data } }
+        - { name: init, configMap: { name: rail-db-init } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: postgres, namespace: rail-control }
+spec:
+  selector: { app: postgres }
+  ports: [{ port: 5432, targetPort: 5432 }]
+---
+apiVersion: batch/v1
+kind: Job
+metadata: { name: collector, namespace: rail-control }
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: collector
+          image: rail-control/collector:dev
+          imagePullPolicy: IfNotPresent
+          env:
+            - {
+                name: DB_PASSWORD,
+                valueFrom: { secretKeyRef: { name: rail-db, key: password } },
+              }
+            - {
+                name: DATABASE_URL,
+                value: "postgresql://rail:$(DB_PASSWORD)@postgres:5432/rail",
+              }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: ai, namespace: rail-control }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: ai } }
+  template:
+    metadata: { labels: { app: ai } }
+    spec:
+      containers:
+        - name: ai
+          image: rail-control/ai:dev
+          imagePullPolicy: IfNotPresent
+          ports: [{ containerPort: 8080 }]
+          env:
+            - {
+                name: DB_PASSWORD,
+                valueFrom: { secretKeyRef: { name: rail-db, key: password } },
+              }
+            - {
+                name: DATABASE_URL,
+                value: "postgresql://rail:$(DB_PASSWORD)@postgres:5432/rail",
+              }
+            - { name: OLLAMA_URL, value: "" }
+            - { name: OLLAMA_CHAT_MODEL, value: "qwen2.5:3b-instruct-q2_K" }
+            - { name: OLLAMA_EMBED_MODEL, value: "qwen3-embedding:0.6b" }
+            - { name: RAG_ENABLED, value: "1" }
+          volumeMounts:
+            - { name: chroma, mountPath: /app/backend/data }
+          readinessProbe:
+            {
+              httpGet: { path: /health, port: 8080 },
+              initialDelaySeconds: 3,
+              periodSeconds: 5,
+            }
+      volumes:
+        - { name: chroma, persistentVolumeClaim: { claimName: chroma-data } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: ai, namespace: rail-control }
+spec:
+  selector: { app: ai }
+  ports: [{ port: 8080, targetPort: 8080 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: web, namespace: rail-control }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: web } }
+  template:
+    metadata: { labels: { app: web } }
+    spec:
+      containers:
+        - name: web
+          image: rail-control/web:dev
+          imagePullPolicy: IfNotPresent
+          ports: [{ containerPort: 8080 }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: web, namespace: rail-control }
+spec:
+  type: NodePort
+  selector: { app: web }
+  ports: [{ port: 8080, targetPort: 8080, nodePort: 30080 }]

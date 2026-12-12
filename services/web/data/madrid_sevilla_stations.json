@@ -1,0 +1,148 @@
+{
+  "route_id": "MAD-SEV",
+  "attribution": "Renfe Datos Abiertos · GTFS CC BY 4.0",
+  "stations": [
+    {
+      "stop_id": "51003",
+      "name": "Sevilla-Santa Justa",
+      "lat": 37.3924955,
+      "lon": -5.9749269
+    },
+    {
+      "stop_id": "50500",
+      "name": "Córdoba-Julio Anguita",
+      "lat": 37.888291,
+      "lon": -4.789453
+    },
+    {
+      "stop_id": "37704",
+      "name": "Villanueva de Córdoba",
+      "lat": 38.2554049,
+      "lon": -4.570952
+    },
+    {
+      "stop_id": "37300",
+      "name": "Puertollano",
+      "lat": 38.69128,
+      "lon": -4.111655
+    },
+    {
+      "stop_id": "37200",
+      "name": "Ciudad Real",
+      "lat": 38.9853,
+      "lon": -3.913633
+    },
+    {
+      "stop_id": "60000",
+      "name": "Madrid-Puerta de Atocha-Almudena Grandes",
+      "lat": 40.406442,
+      "lon": -3.690886
+    }
+  ],
+  "station_variants": [
+    [
+      {
+        "stop_id": "60000",
+        "name": "Madrid-Puerta de Atocha-Almudena Grandes",
+        "lat": 40.406442,
+        "lon": -3.690886
+      },
+      {
+        "stop_id": "37200",
+        "name": "Ciudad Real",
+        "lat": 38.9853,
+        "lon": -3.913633
+      },
+      {
+        "stop_id": "37300",
+        "name": "Puertollano",
+        "lat": 38.69128,
+        "lon": -4.111655
+      },
+      {
+        "stop_id": "50500",
+        "name": "Córdoba-Julio Anguita",
+        "lat": 37.888291,
+        "lon": -4.789453
+      },
+      {
+        "stop_id": "51003",
+        "name": "Sevilla-Santa Justa",
+        "lat": 37.3924955,
+        "lon": -5.9749269
+      }
+    ],
+    [
+      {
+        "stop_id": "60000",
+        "name": "Madrid-Puerta de Atocha-Almudena Grandes",
+        "lat": 40.406442,
+        "lon": -3.690886
+      },
+      {
+        "stop_id": "50500",
+        "name": "Córdoba-Julio Anguita",
+        "lat": 37.888291,
+        "lon": -4.789453
+      },
+      {
+        "stop_id": "51003",
+        "name": "Sevilla-Santa Justa",
+        "lat": 37.3924955,
+        "lon": -5.9749269
+      }
+    ],
+    [
+      {
+        "stop_id": "60000",
+        "name": "Madrid-Puerta de Atocha-Almudena Grandes",
+        "lat": 40.406442,
+        "lon": -3.690886
+      },
+      {
+        "stop_id": "37200",
+        "name": "Ciudad Real",
+        "lat": 38.9853,
+        "lon": -3.913633
+      },
+      {
+        "stop_id": "37300",
+        "name": "Puertollano",
+        "lat": 38.69128,
+        "lon": -4.111655
+      },
+      {
+        "stop_id": "37704",
+        "name": "Villanueva de Córdoba",
+        "lat": 38.2554049,
+        "lon": -4.570952
+      },
+      {
+        "stop_id": "50500",
+        "name": "Córdoba-Julio Anguita",
+        "lat": 37.888291,
+        "lon": -4.789453
+      },
+      {
+        "stop_id": "51003",
+        "name": "Sevilla-Santa Justa",
+        "lat": 37.3924955,
+        "lon": -5.9749269
+      }
+    ],
+    [
+      {
+        "stop_id": "60000",
+        "name": "Madrid-Puerta de Atocha-Almudena Grandes",
+        "lat": 40.406442,
+        "lon": -3.690886
+      },
+      {
+        "stop_id": "51003",
+        "name": "Sevilla-Santa Justa",
+        "lat": 37.3924955,
+        "lon": -5.9749269
+      }
+    ]
+  ]
+}
