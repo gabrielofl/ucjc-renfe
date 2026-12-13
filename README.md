@@ -297,7 +297,7 @@ frontend/
   vendor/     Leaflet y quikchat (sin paso de compilación)
   data/       límites de España (Natural Earth)
 seed/         vías y estaciones (IGN), manuales, caché de embeddings, red offline
-docs/         diagrama de la propuesta de despliegue en AWS
+docs/         diagrama de la propuesta de despliegue en AWS (iconos oficiales de AWS)
 notebooks/    analisis_riesgos_ave.ipynb
 scripts/      dev.py (make dev) y build_seed.py (regenera seed/ desde las fuentes oficiales)
 tests/        pruebas unitarias y de integración
@@ -321,12 +321,35 @@ jupyter nbconvert --to notebook --execute notebooks/analisis_riesgos_ave.ipynb -
 - **Guías de criterios** (`seed/manuals/0*.md`): redactadas para este proyecto; no son normativa oficial.
 - **Modelos:** Qwen, servidos con [Ollama](https://ollama.com/).
 - **Interfaz:** [Leaflet](https://leafletjs.com/) y quikchat.
+- **Diagrama de AWS:** [AWS Architecture Icons](https://aws.amazon.com/architecture/icons/), sin modificar.
 
 ## Trabajo futuro: despliegue en AWS
 
-Hoy el sistema se ejecuta en local. Como mejora futura, esta es una propuesta para desplegarlo en AWS, en la región de Madrid (`eu-south-2`), para que los datos no salgan de España. No está implementada.
+Hoy todo se ejecuta en local. Un posible caso futuro es llevarlo a AWS con servicios gestionados y sin servidores propios, con Irlanda (`eu-west-1`) como región principal. No está implementado.
 
 ![Arquitectura propuesta en AWS](docs/arquitectura-aws.png)
+
+| Hoy, en local | En AWS | Qué cambia |
+|---|---|---|
+| `agent` | **Amazon Bedrock AgentCore Runtime** | El mismo flujo (guardrails, planificador, herramientas, modelo) empaquetado como contenedor en Amazon ECR. AgentCore ejecuta cada sesión aislada y escala solo. |
+| Herramientas del agente | **AgentCore Gateway** y AWS Lambda | Las siete herramientas de solo lectura se publican como herramientas MCP; cada una es una función Lambda con permisos de solo lectura. |
+| `rag` y Chroma | **Amazon S3 Vectors** | Índice vectorial de los manuales sin clúster que mantener. Los manuales se guardan en Amazon S3. |
+| Ollama (`qwen2.5:3b` y `qwen3-embedding:0.6b`) | **Amazon Bedrock** | Amazon Nova Pro (u otro modelo de Bedrock disponible en la región) para las respuestas y Titan Text Embeddings V2 para los embeddings. Desaparecen el servidor de modelos y el trabajo `models`. |
+| Métricas propias (`/metrics`) | **Amazon CloudWatch**, observabilidad de IA generativa | Trazas de cada invocación del agente: llamadas al modelo, tokens, latencia, herramientas usadas y errores, junto con los logs de las Lambda. |
+| `collector` | Amazon EventBridge Scheduler y AWS Lambda | Una ejecución por minuto en lugar del bucle de 30 s. Ejecuta la misma limpieza, la del notebook `notebooks/limpieza_datos.ipynb`. |
+| PostgreSQL | Amazon Aurora PostgreSQL Serverless v2 | El mismo esquema SQL. Las Lambda acceden con la Data API, sin red privada propia. |
+| `gateway` e interfaz | Amazon CloudFront, Amazon S3, Amazon API Gateway y AWS Lambda | La interfaz se sirve como estática desde S3; la API de lectura y las decisiones sobre alertas pasan a una Lambda. |
+
+**Por qué Irlanda.** Es una región de la Unión Europea en la que están disponibles todos los servicios de la propuesta: AgentCore, S3 Vectors, Titan Text Embeddings V2 y los modelos de Bedrock. Los datos no salen de la UE.
+
+**Qué habría que cambiar en el código:**
+
+- `services/agent/llm.py`, único punto de llamada al modelo, pasaría de Ollama a la API Converse de Bedrock.
+- `services/rag` consultaría S3 Vectors en lugar de Chroma. El índice se recalcularía con Titan Text Embeddings V2, porque los vectores de modelos distintos no son compatibles.
+- El bucle del collector se convertiría en una función que hace un solo ciclo por invocación.
+- El agente se empaquetaría con el punto de entrada de AgentCore Runtime y enviaría sus trazas con OpenTelemetry a CloudWatch.
+
+La interfaz, los detectores, los guardrails y la limpieza de datos no cambian.
 
 ## Límites y uso responsable
 
