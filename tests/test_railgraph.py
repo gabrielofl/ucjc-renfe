@@ -1,4 +1,4 @@
-"""Routing over the bundled high-speed track graph (used to place Ouigo/Iryo trains on the line)."""
+"""Routing over the bundled high-speed track graph (draws Renfe trains stop to stop, places Ouigo/Iryo on the line)."""
 from services.collector import railgraph
 from services.common import geo
 
@@ -17,3 +17,10 @@ def test_route_follows_the_tracks_and_is_longer_than_the_straight_line():
 
 def test_stop_off_the_network_gives_no_route():
     assert railgraph.route_through([MADRID, (39.57, 2.65)]) is None  # Palma de Mallorca
+
+
+def test_station_tracks_and_tunnel_gaps_are_joined_to_the_line():
+    # Segovia-Guiomar and Cuenca sit on station tracks that the IGN data leaves apart from the line
+    for a, b in [((40.4720, -3.6825), (40.9105, -4.0966)), ((40.4065, -3.6895), (40.0352, -2.1444))]:
+        route = railgraph.route_through([a, b])
+        assert route is not None and geo.km(a, b) < route[1][-1] < geo.km(a, b) * 1.6

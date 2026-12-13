@@ -1,7 +1,7 @@
 """Routing over the seeded high-speed network (seed/tracks.geojson).
 
-Operators without live data (Ouigo, Iryo) are drawn by timetable. To keep them on the lines the map shows,
-we route them stop to stop over the same IGN geometry instead of trusting a third-party path.
+Renfe publishes each train's stops, not its path, and Ouigo and Iryo are placed by timetable. To keep them on
+the lines the map shows, we route them stop to stop over the same IGN geometry.
 """
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ from services.common import config, geo
 
 JOIN_KM = 0.4      # vertices of different lines closer than this are treated as the same junction
 STATION_KM = 6.0   # a stop farther than this from every high-speed line is not on the network
+BRIDGE_KM = 3.0    # a loose piece of line (a station track, a line cut at a tunnel) this close to another is joined
 
 
 @cache
@@ -55,7 +56,44 @@ def graph() -> tuple[list[tuple[float, float]], dict[int, list[tuple[int, float]
             for j in near:
                 if i < j and all(n != j for n, _ in adj[i]) and geo.km(nodes[i], nodes[j]) <= JOIN_KM:
                     link(i, j)
+    _bridge(nodes, adj, link)
     return nodes, adj
+
+
+def _bridge(nodes, adj, link) -> None:
+    """The IGN data leaves some pieces unjoined: station tracks next to the line, lines cut where a tunnel
+    starts. Join each piece to the nearest other piece within BRIDGE_KM, until the pieces left are farther
+    apart than that."""
+    while True:
+        piece: dict[int, int] = {}
+        for start in adj:
+            if start in piece:
+                continue
+            piece[start], stack = start, [start]
+            while stack:
+                for v, _ in adj[stack.pop()]:
+                    if v not in piece:
+                        piece[v] = start
+                        stack.append(v)
+        sizes: dict[int, int] = {}
+        for p in piece.values():
+            sizes[p] = sizes.get(p, 0) + 1
+        members: dict[int, list[int]] = {}
+        for i in adj:
+            if sizes[piece[i]] < max(sizes.values()):
+                members.setdefault(piece[i], []).append(i)
+        # From the line ends; a piece without ends (a station loop) from all its points
+        ends = {p: [i for i in m if len(adj[i]) <= 1] or m for p, m in members.items()}
+        joined = set()
+        for p, points in sorted(ends.items(), key=lambda e: sizes[e[0]]):
+            if p in joined:
+                continue
+            km, i, j = min((geo.km(nodes[i], nodes[j]), i, j) for i in points for j in adj if piece[j] != p)
+            if km <= BRIDGE_KM:
+                link(i, j)
+                joined.update((p, piece[j]))
+        if not joined:
+            return
 
 
 def nearest(point) -> tuple[int, float]:
