@@ -31,7 +31,8 @@ _collection = None
 
 def embed(texts: list[str]) -> list[list[float]]:
     resp = httpx.post(f"{config.OLLAMA_URL}/api/embed", timeout=config.LLM_TIMEOUT,
-                      json={"model": config.EMBED_MODEL, "input": texts, "keep_alive": "30m"})
+                      json={"model": config.EMBED_MODEL, "input": texts, "keep_alive": "30m",
+                            "options": {"num_thread": config.OLLAMA_THREADS}})
     resp.raise_for_status()
     return resp.json()["embeddings"]
 

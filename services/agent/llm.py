@@ -40,7 +40,8 @@ def available() -> bool:
 def chat_stream(messages: list[dict], tools: list[dict] | None = None) -> Iterator[tuple[str, object]]:
     """Yield ("token", str) while generating, then ("done", {message, prompt_tokens, completion_tokens, ms})."""
     payload = {"model": config.CHAT_MODEL, "messages": messages, "stream": True, "keep_alive": "30m",
-               "options": {"temperature": 0.1, "num_ctx": 6144, "num_predict": 450}}
+               "options": {"temperature": 0.1, "num_ctx": 6144, "num_predict": 450,
+                           "num_thread": config.OLLAMA_THREADS}}
     if tools:
         payload["tools"] = tools
     started = time.perf_counter()

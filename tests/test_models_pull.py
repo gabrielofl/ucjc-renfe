@@ -98,3 +98,10 @@ def test_damaged_chunk_files_of_an_interrupted_download_are_rewritten(tmp_path):
     assert json.loads((tmp_path / "sha256-abc-partial-2").read_text()) == {"N": 2, "Offset": 200, "Size": 50, "Completed": 0}
     assert pull.repair_partial_downloads(tmp_path) == 0
     assert pull.repair_partial_downloads(tmp_path / "missing") == 0
+
+
+def test_ollama_leaves_one_core_free():
+    from services.common.config import default_threads
+
+    assert default_threads(4) == 3 and default_threads(16) == 15
+    assert default_threads(1) == 1

@@ -53,4 +53,15 @@ CHAT_MODEL = env("OLLAMA_CHAT_MODEL", "qwen2.5:3b")
 EMBED_MODEL = env("OLLAMA_EMBED_MODEL", "qwen3-embedding:0.6b")
 LLM_TIMEOUT = float(env("LLM_TIMEOUT", "180"))
 
+
+def default_threads(cores: int) -> int:
+    """One fewer than the cores: llama.cpp waits for all its threads at every token, so with one thread per
+    core, a single busy core (a browser tab, a video call) slows generation 10 to 30 times. Measured on
+    4 cores: 8.1 tokens/s idle; with one core busy, 0.24 using 4 threads and 8.2 using 3."""
+    return max(1, cores - 1)
+
+
+_cores = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else (os.cpu_count() or 2)
+OLLAMA_THREADS = int(env("OLLAMA_THREADS") or 0) or default_threads(_cores)  # sent as num_thread to Ollama
+
 DATA_DIR.mkdir(parents=True, exist_ok=True)

@@ -149,6 +149,7 @@ Todo se configura con variables de entorno; `.env.example` documenta las de desa
 | `DATABASE_URL` | — (obligatoria) | Conexión a PostgreSQL |
 | `OLLAMA_URL` | `http://127.0.0.1:11434` | Ollama (`.env.example` apunta al de Docker, puerto 11435); vacío = sin modelo |
 | `OLLAMA_CHAT_MODEL` / `OLLAMA_EMBED_MODEL` | `qwen2.5:3b` / `qwen3-embedding:0.6b` | Modelos |
+| `OLLAMA_THREADS` | núcleos − 1 | Hilos de Ollama. Con un hilo por núcleo, cualquier otro programa que ocupe un núcleo (el navegador, una videollamada) frena la generación entre 10 y 30 veces: medido en 4 núcleos, 8,1 tokens/s libre; con un núcleo ocupado, 0,24 con 4 hilos y 8,2 con 3 |
 | `DATA_MODE` | `auto` | `live`, `offline` o `auto` (en vivo, simulación si falla) |
 | `POLL_SECONDS` | `30` | Frecuencia de lectura de las fuentes |
 | `LOCAL_TZ` | `Europe/Madrid` | Zona horaria de los horarios |
