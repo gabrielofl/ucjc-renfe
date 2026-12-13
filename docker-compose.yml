@@ -1,20 +1,90 @@
+# Whole stack:  make   (or: docker compose up -d --build)   →  http://localhost:8000
+# First start downloads the two Ollama models (~2.5 GB, progress on the loading screen);
+# later starts reuse the `ollama` volume.
+name: rail-control
+
+x-service: &service
+  image: rail-control:latest  # one image, built from ./Dockerfile, runs every service
+  build: .
+  restart: unless-stopped
+  environment: &env
+    DATABASE_URL: postgresql://rail:${POSTGRES_PASSWORD:?falta POSTGRES_PASSWORD en .env, ejecuta make}@postgres:5432/rail
+    OLLAMA_URL: http://ollama:11434
+    OLLAMA_CHAT_MODEL: ${OLLAMA_CHAT_MODEL:-qwen2.5:3b}
+    OLLAMA_EMBED_MODEL: ${OLLAMA_EMBED_MODEL:-qwen3-embedding:0.6b}
+    COLLECTOR_URL: http://collector:8001
+    RAG_URL: http://rag:8002
+    AGENT_URL: http://agent:8003
+    DATA_MODE: ${DATA_MODE:-auto}
+    POLL_SECONDS: ${POLL_SECONDS:-30}
+    LOCAL_TZ: ${LOCAL_TZ:-Europe/Madrid}
+  depends_on:
+    postgres:
+      condition: service_healthy
+
 services:
   postgres:
-    image: postgres:17-alpine
+    image: postgres:16-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_DB: rail
       POSTGRES_USER: rail
-      POSTGRES_PASSWORD: change-me
-    ports:
-      - "${POSTGRES_HOST_PORT:-5433}:5432"
-    volumes:
-      - rail_postgres_data:/var/lib/postgresql/data
-      - ./services/db/init.sql:/docker-entrypoint-initdb.d/001-init.sql:ro
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?falta POSTGRES_PASSWORD en .env, ejecuta make}
+    ports: ["${POSTGRES_HOST_PORT:-5433}:5432"]  # published for scripts/dev.py, the tests and the notebook
+    volumes: [postgres:/var/lib/postgresql/data]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U rail -d rail"]
+      test: ["CMD", "pg_isready", "-U", "rail", "-d", "rail"]
       interval: 3s
-      timeout: 3s
       retries: 20
 
+  ollama:
+    image: ollama/ollama:latest
+    restart: unless-stopped
+    environment:
+      OLLAMA_KEEP_ALIVE: 30m  # keep the model in memory between questions (CPU load takes ~10 s)
+    ports: ["${OLLAMA_HOST_PORT:-11435}:11434"]  # 11435 so it does not clash with an Ollama app on the host
+    volumes: [ollama:/root/.ollama]
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      retries: 20
+    # With an NVIDIA GPU and the NVIDIA Container Toolkit, uncomment:
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices: [{driver: nvidia, count: all, capabilities: [gpu]}]
+
+  # One-shot job: downloads the models (progress on the loading screen), then exits. rag and agent do not
+  # depend on it here, so `up -d` returns at once: they wait for it themselves (services/models).
+  models:
+    <<: *service
+    restart: "no"
+    user: root  # Ollama's files belong to root; the job only rewrites its small download-state files
+    command: ["python", "-m", "services.models.pull"]
+    environment:
+      <<: *env
+      OLLAMA_BLOBS: /ollama/models/blobs  # to repair a download cut off by a hard stop (see pull.py)
+    volumes: [ollama:/ollama]
+
+  collector:
+    <<: *service
+    command: ["uvicorn", "services.collector.main:app", "--host", "0.0.0.0", "--port", "8001"]
+
+  rag:
+    <<: *service
+    command: ["uvicorn", "services.rag.main:app", "--host", "0.0.0.0", "--port", "8002"]
+    volumes: [chroma:/app/var]
+
+  agent:
+    <<: *service
+    command: ["uvicorn", "services.agent.main:app", "--host", "0.0.0.0", "--port", "8003"]
+
+  gateway:
+    <<: *service
+    command: ["uvicorn", "services.gateway.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    ports: ["${GATEWAY_PORT:-8000}:8000"]
+
 volumes:
-  rail_postgres_data:
+  postgres:
+  ollama:
+  chroma:

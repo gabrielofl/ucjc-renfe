@@ -1,0 +1,6 @@
+# Tests, lint and the risk notebook.
+-r requirements.txt
+pytest>=8,<10
+ruff>=0.15,<1
+nbconvert>=7,<8
+ipykernel>=6,<8
