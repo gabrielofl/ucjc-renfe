@@ -8,11 +8,11 @@ Todo se ejecuta en local con un solo comando (`make`), sin GPU y sin claves de A
 
 ## Preámbulo
 
-Primero que todo, mis condolencias a las familias de las victimas mortales de las tragedias de trenes en España y recuperación y reparación a todos y todas los que siguen recuperándose tras estos traumáticos eventos. Este proyecto va de aportar ideas para conectar la potencia que tiene como herramienta la IA a la monitorización y prevención de ni una otra tragedia mas de trenes en España.
+Primero que todo, mis condolencias a las familias de las víctimas mortales de las tragedias de trenes en España y recuperación y reparación a todos y todas los que siguen recuperándose tras estos traumáticos eventos. Este proyecto va de aportar ideas para conectar la potencia que tiene como herramienta la IA a la monitorización y prevención de ni una otra tragedia más de trenes en España.
 
-Soy consciente que existen muchas preguntas por responder sobre este tema y que la IA no debe ser la primera ni es la única respuesta. La pregunta que buscamos responder es: cómo podemos aportar propuestas para que la IA sirva a los técnicos para securizar los trenes de España y el flujo del transporte ferroviario?
+Soy consciente de que existen muchas preguntas por responder sobre este tema y que la IA no debe ser la primera ni es la única respuesta. La pregunta que buscamos responder es: ¿cómo podemos aportar propuestas para que la IA sirva a los técnicos para securizar los trenes de España y el flujo del transporte ferroviario?
 
-Este proyecto está enfocado en aportar análisis de riesgos a los maquinistas de los trenes, a facilitar la monitorización activa de los operadores de los centro de control de trenes y a fortalecer las capacidades de los profesionales que operan día a día los medios de transporte de cientos de miles de españoles y españolas.
+Este proyecto está enfocado en aportar análisis de riesgos a los maquinistas de los trenes, a facilitar la monitorización activa de los operadores de los centros de control de trenes y a fortalecer las capacidades de los profesionales que operan día a día los medios de transporte de cientos de miles de españoles y españolas.
 
 ## Índice
 
@@ -30,7 +30,7 @@ Este proyecto está enfocado en aportar análisis de riesgos a los maquinistas d
 - [Pruebas y CI](#pruebas-y-ci)
 - [Operación y resolución de problemas](#operación-y-resolución-de-problemas)
 - [Estructura del repositorio](#estructura-del-repositorio)
-- [Notebook de análisis de riesgos](#notebook-de-análisis-de-riesgos)
+- [Notebooks](#notebooks)
 - [Fuentes, atribución y licencias](#fuentes-atribución-y-licencias)
 - [Trabajo futuro: despliegue en AWS](#trabajo-futuro-despliegue-en-aws)
 - [Límites y uso responsable](#límites-y-uso-responsable)
@@ -112,7 +112,7 @@ navegador ──► gateway :8000 ──► agent :8003 ──► Ollama (modelo
 
 | Servicio | Responsabilidad |
 |---|---|
-| `collector` | Lee las fuentes cada 30 s, limpia y normaliza los datos, sitúa Ouigo e Iryo sobre la vía, ejecuta los detectores y sincroniza las alertas. Sin conexión usa una simulación. |
+| `collector` | Lee las fuentes cada 30 s, limpia y normaliza los datos con el código del notebook de limpieza, sitúa Ouigo e Iryo sobre la vía, ejecuta los detectores y sincroniza las alertas. Sin conexión usa una simulación. |
 | `rag` | Trocea los manuales de `seed/manuals`, los indexa en Chroma de forma incremental y sirve la búsqueda semántica y por criterio. |
 | `agent` | Flujo del asistente: guardrail de entrada, planificador, herramientas y RAG, modelo y guardrails de salida. Transmite cada paso en vivo (NDJSON). |
 | `gateway` | Única puerta del navegador: sirve la interfaz, las APIs de lectura, las decisiones sobre alertas, el estado de arranque y la monitorización agregada. |
@@ -133,7 +133,16 @@ Todos los servicios Python usan la misma imagen; Docker Compose elige cuál ejec
 | IGR-RT del CNIG/IGN | 866 tramos de vía y 59 estaciones de alta velocidad | Mapa, colocación de trenes estimados, ubicación de incidencias |
 | Natural Earth | Límites de España | Fondo del mapa |
 
-**Limpieza.** Solo productos de alta velocidad (`HS_PRODUCTS`); posiciones dentro de la España peninsular; adelantos de más de 15 min tratados como error del origen; fechas normalizadas a UTC; incidencias filtradas (sin metro, ascensores ni Cercanías) y ubicadas por nombre de estación si no traen coordenadas; avisos repetidos agrupados por lugar.
+**Limpieza** ([`notebooks/limpieza_datos.ipynb`](notebooks/limpieza_datos.ipynb)). Antes de guardar nada, en cada ciclo:
+
+1. Números y fechas con formatos distintos se convierten a un solo tipo; las fechas, a UTC.
+2. Se descartan las posiciones fuera de la España peninsular.
+3. Los adelantos de más de 15 min se tratan como error del origen y el retraso queda sin dato.
+4. Solo se guardan los productos de alta velocidad (`HS_PRODUCTS`: AVE, Avant, AVE TGV y Avlo).
+5. Los nombres de estación se acortan y se unifican.
+6. Las incidencias sin servicio asociado o de accesibilidad (ascensores) se descartan; las que no traen coordenadas se ubican por el nombre de la estación que citan; solo quedan las que nombran la alta velocidad o, si no son de Cercanías, están a menos de `INCIDENT_STATION_KM` de una de sus estaciones.
+
+El notebook explica cada paso y contiene su código; el collector ejecuta ese mismo código (`services/collector/cleaning.py`). La agrupación de avisos repetidos se hace después, en los detectores.
 
 **Ouigo e Iryo.** No publican posición ni retraso. Su posición se estima con el horario sobre el grafo de vías del IGN, se marca como estimada con su radio de precisión y no genera alertas.
 
@@ -247,7 +256,7 @@ make test
 make lint
 ```
 
-- **109 pruebas** en `tests/`: detectores, limpieza de fuentes, grafo de vías, planificador, guardrails, flujo completo del agente, troceado del RAG, análisis de riesgo, descarga de modelos, decisiones y API del gateway.
+- **115 pruebas** en `tests/`: detectores, limpieza de datos (incluida la carga del notebook), grafo de vías, planificador, guardrails, flujo completo del agente, troceado del RAG, análisis de riesgo, descarga de modelos, decisiones y API del gateway.
 - Las pruebas unitarias no necesitan red, modelo ni base de datos: usan una red en memoria y un modelo de prueba.
 - Las marcadas `integration` usan el PostgreSQL de `DATABASE_URL` (el de `make`, en el puerto 5433) y se omiten si no está disponible.
 - **GitHub Actions** (`.github/workflows/ci.yml`) se ejecuta en cada push y pull request con tres trabajos: `lint` (ruff), `test` (todas las pruebas con un PostgreSQL de servicio) e `image` (construcción de la imagen y validación de `docker-compose.yml`).
@@ -284,7 +293,7 @@ docker-compose.yml  PostgreSQL, Ollama, el trabajo de modelos y los cuatro servi
 .github/workflows/  CI: lint, pruebas e imagen
 services/
   common/     configuración, base de datos, esquema SQL, métricas, decisiones sobre alertas, geometría
-  collector/  fuentes de datos, limpieza, detectores, grafo de vías para Ouigo e Iryo
+  collector/  fuentes de datos, carga de la limpieza desde el notebook, detectores, grafo de vías para Ouigo e Iryo
   rag/        troceado, embeddings e índice Chroma
   agent/      el asistente (ver «El agente»)
   models/     descarga de modelos con progreso y reparación
@@ -298,12 +307,24 @@ frontend/
   data/       límites de España (Natural Earth)
 seed/         vías y estaciones (IGN), manuales, caché de embeddings, red offline
 docs/         diagrama de la propuesta de despliegue en AWS (iconos oficiales de AWS)
-notebooks/    analisis_riesgos_ave.ipynb
+notebooks/    limpieza_datos.ipynb (limpieza que ejecuta el collector), datos_ejemplo/ y analisis_riesgos_ave.ipynb
 scripts/      dev.py (make dev) y build_seed.py (regenera seed/ desde las fuentes oficiales)
 tests/        pruebas unitarias y de integración
 ```
 
-## Notebook de análisis de riesgos
+## Notebooks
+
+### Limpieza de datos
+
+`notebooks/limpieza_datos.ipynb` contiene la limpieza de las fuentes en vivo, paso a paso: conversión de tipos y fechas, posiciones fuera de España, retrasos imposibles, selección de la alta velocidad, nombres de estación, trenes y, por último, incidencias. Cada paso tiene una explicación y a continuación su código.
+
+El collector no tiene una copia de este código: `services/collector/cleaning.py` lee el notebook al arrancar y ejecuta sus celdas de código. Las celdas marcadas con la etiqueta `demo` no se ejecutan en el programa; solo muestran cada paso sobre una muestra real guardada en `notebooks/datos_ejemplo/` (13/12/2026). No necesita base de datos ni red:
+
+```sh
+jupyter nbconvert --to notebook --execute --inplace notebooks/limpieza_datos.ipynb
+```
+
+### Análisis de riesgos
 
 `notebooks/analisis_riesgos_ave.ipynb` ejecuta el mismo análisis que la herramienta `risk_analysis` del agente (`services/analysis/risk.py`) sobre los datos guardados. Incluye velocidades estimadas por GPS, parejas de trenes cercanas, incidencias cerca de trenes y retrasos. Necesita la base de datos en marcha (`DATABASE_URL`) y las dependencias de `requirements-dev.txt`:
 
