@@ -3,60 +3,100 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-    <title>Centro de control ferroviario · Renfe AVE</title>
-    <meta name="description" content="Posiciones publicadas de trenes Renfe AVE y sus recorridos reales sobre la red ferroviaria." />
-    <meta name="site-kind" content="software" />
-    <meta name="page-type" content="software" />
+    <title>Centro de control ferroviario</title>
+    <meta name="description" content="Posiciones publicadas de trenes Renfe, incidencias Adif, alertas y asistente con RAG sobre el RCF." />
     <meta name="theme-color" content="#172330" />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="vendor-leaflet.css" />
+    <link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
     <link rel="stylesheet" href="vendor/quikchat/quikchat.min.css" />
-    <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="css/app.css" />
+    <link rel="stylesheet" href="css/assistant.css" />
+    <link rel="stylesheet" href="css/startup.css" />
   </head>
   <body>
     <section class="startup-screen" id="startup-screen" aria-live="polite" aria-label="Estado de inicio">
       <div class="startup-card">
-        <div class="startup-mark" aria-hidden="true"><span></span><span></span><span></span></div>
-        <p class="startup-eyebrow">CENTRO DE CONTROL · INICIALIZANDO</p>
-        <h2>Preparando la estación</h2>
+        <div class="startup-head">
+          <div class="startup-mark" aria-hidden="true"><span></span><span></span><span></span></div>
+          <div>
+            <p class="eyebrow" id="startup-eyebrow">INICIALIZANDO</p>
+            <h2>Preparando la estación</h2>
+          </div>
+          <time class="startup-elapsed" id="startup-elapsed" aria-label="Tiempo transcurrido">0:00</time>
+        </div>
         <p class="startup-summary" id="startup-summary">Comprobando los servicios…</p>
+        <div class="startup-problem" id="startup-problem" role="alert" hidden>
+          <b>Algo ha fallado</b>
+          <p id="startup-problem-detail"></p>
+          <p>Ejecuta <code>make re</code> en la terminal para reintentar. Se conserva todo lo que ya funcionó, también lo descargado.</p>
+        </div>
+        <div class="startup-download" id="startup-download" hidden>
+          <div class="startup-download-head"><b>Descargando los modelos de lenguaje</b><span id="startup-download-pct">0 %</span></div>
+          <div class="startup-bar"><i id="startup-download-bar"></i></div>
+          <small id="startup-download-detail"></small>
+          <small>Solo ocurre la primera vez: después se reutilizan desde el volumen <code>ollama</code>.</small>
+        </div>
         <ol class="startup-steps" id="startup-steps"></ol>
-        <small class="startup-note">La vista se abrirá cuando los servicios estén listos.</small>
+        <small class="startup-note">El centro de control se abrirá solo cuando todo esté listo.</small>
       </div>
     </section>
     <header class="topbar">
-      <h1>Centro de control · Renfe AVE</h1>
-      <div class="system-summary" id="stats" aria-live="polite">
-        <div class="connection-state"><span class="connection-dot" aria-hidden="true"></span><b id="backend-status">Conectando con el backend…</b></div>
-        <small id="stats-details">Mapa local disponible</small>
+      <h1>Centro de control ferroviario</h1>
+      <div class="topbar-right">
+        <div class="connection-state" aria-live="polite"><span class="connection-dot" aria-hidden="true"></span><b id="backend-status">Conectando…</b><small id="stats-updated"></small></div>
+        <dl class="stat-strip" id="stats" aria-label="Resumen de la red">
+          <div><dt>Trenes Renfe</dt><dd id="stat-trains">—</dd></div>
+          <div><dt>Estimados</dt><dd id="stat-estimated">—</dd></div>
+          <div><dt>≥15 min</dt><dd id="stat-delayed">—</dd></div>
+          <div><dt>Alertas</dt><dd id="stat-alerts">—</dd></div>
+        </dl>
+        <button type="button" class="ghost-button" id="open-monitor">Monitorización</button>
       </div>
     </header>
     <main>
       <section class="map-wrap">
-        <div id="map" role="region" aria-label="Mapa de España con vías físicas, recorridos y trenes AVE Renfe"></div>
+        <div id="map" role="region" aria-label="Mapa de la red de alta velocidad española con trenes Renfe"></div>
         <div class="legend" aria-label="Leyenda del mapa">
-          <div class="legend-routes"><i class="rail"></i><span>Rutas AVE publicadas</span></div>
-          <div class="legend-trains"><i class="train-normal"></i><i class="train-late"></i><i class="train-delayed"></i><span>Renfe AVE · demora</span></div>
-          <small class="legend-note">Cargando posiciones y recorridos oficiales…</small>
+          <ul>
+            <li><i class="rail"></i>Línea de alta velocidad</li>
+            <li><i class="station-dot"></i>Estación</li>
+            <li><span class="arrows"><i class="tr on"></i><i class="tr late"></i><i class="tr bad"></i></span>Renfe: &lt;15, 15–29 y ≥30 min</li>
+            <li><i class="train-estimated"></i>Ouigo e Iryo (posición estimada)</li>
+            <li><i class="incident-dot"></i>Incidencia</li>
+          </ul>
+          <small class="legend-note" hidden></small>
         </div>
       </section>
       <aside>
         <section class="control-rail">
-          <div class="scope-note">
-            <b>Trenes AVE en España</b>
-            <span>Posiciones Renfe vinculadas por número comercial a su recorrido real publicado.</span>
-          </div>
+          <section class="alerts-panel" aria-label="Alertas">
+            <div class="rail-section-heading alert-tabs" role="tablist"><span class="section-marker" aria-hidden="true"></span>
+              <button type="button" role="tab" data-tab="open" aria-selected="true">Abiertas <span id="alert-count" class="count-pill">0</span></button>
+              <button type="button" role="tab" data-tab="log" aria-selected="false">Revisadas <span id="log-count" class="count-pill grey">0</span></button>
+            </div>
+            <div id="alerts"><p class="muted">Sin alertas todavía.</p></div>
+          </section>
           <div class="assistant-panel">
+            <div class="rail-section-heading chat-heading"><span class="section-marker blue" aria-hidden="true"></span><h2>Asistente</h2></div>
             <div id="assistant-chat" aria-label="Conversación con el asistente"></div>
-            <div id="chat-actions" aria-live="polite"></div>
           </div>
         </section>
       </aside>
     </main>
-    <script src="vendor-leaflet.js"></script>
+
+    <dialog id="monitor" class="monitor-dialog" aria-label="Monitorización">
+      <div class="monitor-head">
+        <div><p class="eyebrow">MONITORIZACIÓN</p><h2>Sistema, modelo y datos</h2></div>
+        <button type="button" class="ghost-button dark" id="close-monitor">Cerrar</button>
+      </div>
+      <div id="monitor-body"><p class="muted">Cargando…</p></div>
+    </dialog>
+
+    <script src="vendor/leaflet/leaflet.js"></script>
     <script src="vendor/quikchat/quikchat-md.umd.min.js"></script>
-    <script type="module" src="map.js"></script>
+    <script type="module" src="js/app.js"></script>
   </body>
 </html>

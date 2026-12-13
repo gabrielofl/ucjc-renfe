@@ -1,0 +1,79 @@
+/* Loading screen (js/startup.js): startup steps, model download progress, "open the map meanwhile". */
+
+.startup-screen {
+  position: fixed; z-index: 2000; inset: 0; display: grid; place-items: center; padding: 24px;
+  background:
+    radial-gradient(1200px 600px at 50% -10%, #ffffff 0%, transparent 60%),
+    linear-gradient(180deg, #eef2ee 0%, #e6ece7 100%);
+  color: #23332d; transition: opacity 250ms var(--ease);
+}
+.startup-screen[hidden] { display: none; }
+.startup-screen.leaving { opacity: 0; }
+
+.startup-card {
+  position: relative; overflow: hidden; width: min(100%, 520px); padding: 30px 30px 22px;
+  border: 1px solid #d5dfd8; border-radius: 14px; background: #fbfcfa; box-shadow: 0 24px 80px #172a2018;
+}
+/* A short track along the top of the card with a train running on it. */
+.startup-card::before {
+  content: ""; position: absolute; inset: 0 0 auto; height: 6px;
+  background: repeating-linear-gradient(90deg, #d3ddd6 0 2px, transparent 2px 10px), linear-gradient(#c7d3cb, #c7d3cb) 0 100% / 100% 1px no-repeat;
+}
+.startup-card::after {
+  content: ""; position: absolute; top: 1px; left: -60px; width: 46px; height: 4px; border-radius: 3px;
+  background: linear-gradient(90deg, #205b4800, #205b48 40%, #2f7d62); animation: startup-train 2.8s cubic-bezier(.45, .05, .35, 1) infinite;
+}
+.startup-screen[data-failed="true"] .startup-card::after { animation-play-state: paused; background: #b0544a; }
+
+.startup-head { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 16px; margin-bottom: 6px; }
+.startup-mark { display: flex; align-items: end; gap: 5px; width: 42px; height: 35px; }
+.startup-mark span { width: 9px; border-radius: 4px 4px 2px 2px; background: #205b48; animation: startup-pulse 900ms ease-in-out infinite alternate; }
+.startup-mark span:nth-child(1) { height: 18px; }
+.startup-mark span:nth-child(2) { height: 29px; animation-delay: 180ms; }
+.startup-mark span:nth-child(3) { height: 23px; animation-delay: 360ms; }
+.startup-head .eyebrow { margin-bottom: 4px; }
+.startup-card h2 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -.025em; }
+.startup-elapsed { align-self: start; padding: 3px 7px; border: 1px solid #dfe6e1; border-radius: 99px; color: #74837a; font: 11px var(--mono); }
+.startup-summary { margin: 10px 0 18px; color: #66746d; font-size: 13px; }
+
+/* A failed step: what failed and how to retry. */
+.startup-problem { margin-bottom: 14px; padding: 12px 14px; border: 1px solid #ecd2cb; border-radius: 10px; background: #fff7f5; color: #8a3f31; font-size: 12px; }
+.startup-problem[hidden] { display: none; }
+.startup-problem b { display: block; margin-bottom: 4px; font-size: 13px; }
+.startup-problem p { margin: 0 0 4px; }
+.startup-problem code { padding: 1px 5px; border-radius: 4px; background: #f6e4df; font: 11.5px var(--mono); }
+
+/* Model download: the long part of the first start. */
+.startup-download { display: grid; gap: 7px; margin-bottom: 16px; padding: 14px; border: 1px solid #cfe0d5; border-radius: 10px; background: #f3f8f4; }
+.startup-download[hidden] { display: none; }
+.startup-download-head { display: flex; justify-content: space-between; align-items: baseline; color: #24493a; font-size: 13px; }
+.startup-download-head span { font: 500 13px var(--mono); }
+.startup-download small { color: #6f7f76; font-size: 11px; }
+.startup-download code { font: 10.5px var(--mono); }
+.startup-bar { position: relative; overflow: hidden; height: 8px; border-radius: 99px; background: #dde8e0; }
+.startup-bar i {
+  position: absolute; inset: 0 auto 0 0; width: 0; border-radius: inherit; transition: width 900ms var(--ease);
+  background: repeating-linear-gradient(-45deg, #2f7d62 0 8px, #2a6f57 8px 16px) 0 0 / 22.6px 100%, #2f7d62;
+  animation: startup-stripes 1s linear infinite;
+}
+
+.startup-steps { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.startup-step { display: grid; grid-template-columns: 19px 1fr auto; align-items: center; gap: 9px; padding: 8px 10px; border: 1px solid #e3e9e4; border-radius: 7px; color: #758078; font-size: 12px; }
+.startup-step small { display: block; margin-top: 2px; color: #89948d; font-size: 10.5px; }
+.startup-step[data-state="ready"], .startup-step[data-state="skipped"] { border-color: #d7e7dc; background: #f5faf6; color: #315d43; }
+.startup-step[data-state="working"] { border-color: #d2dfe8; background: #f6f9fb; color: #2c5470; }
+.startup-step[data-state="error"] { border-color: #eed9d4; background: #fff8f6; color: #9a4939; }
+.startup-step-icon { display: grid; width: 18px; height: 18px; place-items: center; border: 1px solid currentColor; border-radius: 50%; font: 10px var(--mono); }
+.startup-step[data-state="working"] .startup-step-icon { border-color: #c4d4df; border-top-color: #2c5470; animation: startup-spin 900ms linear infinite; }
+.startup-step-state { font: 9px var(--mono); text-transform: uppercase; }
+
+.startup-note { display: block; margin-top: 16px; color: #8a948e; font-size: 10.5px; }
+
+@keyframes startup-pulse { to { opacity: .35; transform: translateY(-2px); } }
+@keyframes startup-train { 0% { left: -60px; } 100% { left: calc(100% + 20px); } }
+@keyframes startup-stripes { to { background-position: 22.6px 0, 0 0; } }
+@keyframes startup-spin { to { transform: rotate(360deg); } }
+
+@media (max-width: 520px) {
+  .startup-card { padding: 24px 18px 18px; }
+}

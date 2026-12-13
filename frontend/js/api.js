@@ -1,3 +1,4 @@
+// fetch wrapper for the gateway API: JSON in, JSON out, readable errors.
 const call = async (path, options = {}) => {
   const res = await fetch(path, options);
   const text = await res.text();
