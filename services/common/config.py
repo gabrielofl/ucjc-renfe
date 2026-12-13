@@ -39,10 +39,12 @@ COLLECTOR_URL = env("COLLECTOR_URL", "http://127.0.0.1:8001")
 # Data
 DATA_MODE = env("DATA_MODE", "auto")  # live | offline | auto (live, offline fallback)
 POLL_SECONDS = int(env("POLL_SECONDS", "30"))
-TRENESPRO_URL = env("TRENESPRO_URL", "https://trenes.pro")
+# Renfe open data (data.renfe.com, CC BY 4.0): live feeds (GTFS Realtime) and timetables (GTFS)
+RENFE_GTFS_RT_URL = env("RENFE_GTFS_RT_URL", "https://gtfsrt.renfe.com")
+RENFE_GTFS_URL = env("RENFE_GTFS_URL", "https://ssl.renfe.com/gtransit/Fichero_AV_LD/google_transit.zip")
 TRENALIA_URL = env("TRENALIA_URL", "https://trenalia.org/api/v1")
-# Renfe product codes shown on the map: AVE, Avant, AVE TGV, AVLO (add 11 for Alvia)
-HS_PRODUCTS = {int(x) for x in env("HS_PRODUCTS", "2,3,25,28").split(",") if x.strip()}
+# Renfe products shown on the map, as named in the timetable (route_short_name); add ALVIA for Alvia
+HS_PRODUCTS = {x.strip().upper() for x in env("HS_PRODUCTS", "AVE,AVANT,AVLO,AVE TGV").split(",") if x.strip()}
 # Operators without public GPS, placed by timetable via Trenalia (CC BY 4.0). Empty to disable.
 ESTIMATED_GROUPS = env("ESTIMATED_GROUPS", "ouigo,iryo")
 INCIDENT_STATION_KM = float(env("INCIDENT_STATION_KM", "5"))  # keep incidents this close to a HS station

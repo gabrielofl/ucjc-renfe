@@ -1,5 +1,5 @@
-"""Data sources → cleaned records. Live: trenes.pro (Renfe positions + routes) and
-Trenalia (Adif/Renfe incidents). Offline: deterministic simulator on seed stations.
+"""Data sources → cleaned records. Live: Renfe open data (positions and delays, GTFS Realtime; timetables,
+GTFS) and Trenalia (Adif/Renfe incidents; Ouigo/Iryo timetables). Offline: deterministic simulator on seed stations.
 
 The cleaning itself is in notebooks/limpieza_datos.ipynb (loaded by services/collector/cleaning.py): this
 module downloads the raw feeds, hands them to it, and places Ouigo/Iryo on the rails by timetable.
@@ -11,10 +11,12 @@ module downloads the raw feeds, hands them to it, and places Ouigo/Iryo on the r
 
 from __future__ import annotations
 
+import io
 import json
 import math
 import re
 import time
+import zipfile
 from datetime import UTC, datetime
 
 import logging
@@ -38,14 +40,59 @@ def _stations() -> list[dict]:
 
 
 # ------------------------------------------------------------------- live
+GTFS_FILES = ("routes.txt", "trips.txt", "stop_times.txt", "stops.txt")
+_TIMETABLE: dict = {"key": None, "data": None}
+_ROUTES: dict[str, list] = {}
+
+
+def _timetable(client: httpx.Client) -> dict:
+    """Renfe's high-speed timetable, downloaded once a day and kept in DATA_DIR. If the download fails, the
+    last one saved is used: an older timetable still names the trains, a missing one stops the live feed."""
+    path = config.DATA_DIR / "renfe_gtfs.zip"
+    today = datetime.now(config.LOCAL_TZ).date()
+    if not path.exists() or datetime.fromtimestamp(path.stat().st_mtime, config.LOCAL_TZ).date() != today:
+        try:
+            content = client.get(config.RENFE_GTFS_URL, timeout=60).raise_for_status().content
+            zipfile.ZipFile(io.BytesIO(content)).testzip()
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.with_suffix(".tmp").write_bytes(content)
+            path.with_suffix(".tmp").replace(path)
+        except (httpx.HTTPError, zipfile.BadZipFile, OSError) as exc:
+            if not path.exists():
+                raise
+            LOG.warning("renfe timetable download failed, using the saved one: %s", exc)
+    key = (path.stat().st_mtime, frozenset(config.HS_PRODUCTS))
+    if _TIMETABLE["key"] != key:
+        with zipfile.ZipFile(path) as z:
+            files = {n: z.read(n).decode("utf-8-sig") for n in GTFS_FILES}
+        _TIMETABLE.update(key=key, data=cleaning.leer_horarios(files, config.HS_PRODUCTS))
+        _ROUTES.clear()
+    return _TIMETABLE["data"]
+
+
+def _on_tracks(trip_id: str, stops: list) -> list:
+    """The train's stops joined along our high-speed tracks, once per trip; straight lines where that fails."""
+    if trip_id not in _ROUTES:
+        on_network = [tuple(p) for p in stops if railgraph.nearest(tuple(p))[1] <= railgraph.STATION_KM]
+        routed = railgraph.route_through(on_network) if len(on_network) >= 2 else None
+        points = routed[0][:: max(1, len(routed[0]) // 400)] if routed else stops
+        _ROUTES[trip_id] = [[round(a, 5), round(b, 5)] for a, b in points]
+    return _ROUTES[trip_id]
+
+
 def fetch_live_trains(client: httpx.Client) -> list[dict]:
-    base = config.TRENESPRO_URL
-    fleet = client.get(f"{base}/api/flota").raise_for_status().json()
-    try:
-        routes = client.get(f"{base}/api/rutas").raise_for_status().json()
-    except (httpx.HTTPError, ValueError):
-        routes = None  # positions are still useful without the drawn route
-    return cleaning.limpiar_trenes(fleet, routes, _stations(), config.HS_PRODUCTS)
+    base = config.RENFE_GTFS_RT_URL
+    positions = client.get(f"{base}/vehicle_positions_LD.json").raise_for_status().json()
+    updates = client.get(f"{base}/trip_updates_LD.json").raise_for_status().json()
+    timetable = _timetable(client)
+    trains = cleaning.limpiar_trenes(positions, updates, timetable, _stations())
+    trips = {str((e.get("vehicle") or {}).get("vehicle", {}).get("label")): e["vehicle"]["trip"]["tripId"]
+             for e in positions.get("entity", []) if (e.get("vehicle") or {}).get("trip")}
+    for t in trains:
+        trip = timetable["viajes"].get(trips.get(t["id"]), {}).get("completo")
+        if trip and t["route"]:
+            t["route"] = _on_tracks(trip, t["route"])
+    return trains
 
 
 # Ouigo / Iryo publish no GPS and no delays. Trenalia gives today's timetable (stops); we route the train
@@ -247,7 +294,7 @@ def fetch_all() -> dict:
             try:
                 trains = fetch_live_trains(client)
             except Exception as exc:
-                trains, errors["trenes.pro"] = [], f"{type(exc).__name__}: {exc}"[:300]
+                trains, errors["renfe"] = [], f"{type(exc).__name__}: {exc}"[:300]
             try:
                 incidents = fetch_live_incidents(client)
             except Exception as exc:
