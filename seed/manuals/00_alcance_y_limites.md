@@ -4,7 +4,7 @@
 
 ## Qué es este sistema
 
-El centro de control académico agrega datos públicos (posiciones de trenes publicadas por Renfe a través de trenes.pro e incidencias publicadas por Adif a través de Trenalia), detecta situaciones que merecen atención y ayuda a la persona operadora a entenderlas consultando estos criterios. Es una herramienta de **apoyo a la monitorización**, no un sistema de control de tráfico.
+El centro de control académico agrega datos públicos (posiciones, retrasos y horarios de trenes publicados por Renfe en sus datos abiertos, e incidencias publicadas por Adif a través de Trenalia), detecta situaciones que merecen atención y ayuda a la persona operadora a entenderlas consultando estos criterios. Es una herramienta de **apoyo a la monitorización**, no un sistema de control de tráfico.
 
 ## Qué no puede hacer el asistente
 

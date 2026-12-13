@@ -12,7 +12,7 @@ for (const [pane, z] of [["basemap", 350], ["tracks", 420], ["routeLines", 600],
   map.getPane(pane).style.zIndex = z;
 }
 map.attributionControl.addAttribution(
-  '<a href="https://www.naturalearthdata.com/">Natural Earth</a> | Vías: IGR-RT CNIG/IGN, CC BY 4.0 | Estaciones: Renfe Data | Trenes: <a href="https://trenes.pro/">Renfe Data vía trenes.pro</a> | Incidencias y Ouigo/Iryo: <a href="https://trenalia.org/">Trenalia</a>, CC BY 4.0',
+  '<a href="https://www.naturalearthdata.com/">Natural Earth</a> | Vías: IGR-RT CNIG/IGN, CC BY 4.0 | Estaciones: Renfe Data | Trenes: <a href="https://data.renfe.com/">Renfe Data</a>, CC BY 4.0 | Incidencias y Ouigo/Iryo: <a href="https://trenalia.org/">Trenalia</a>, CC BY 4.0',
 );
 map.zoomControl.setPosition("bottomright");
 map.fitBounds([[35.7, -9.5], [44.0, 3.5]], { padding: [12, 12], maxZoom: 7 });

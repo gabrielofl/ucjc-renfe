@@ -13,7 +13,6 @@ La AESF publica recomendaciones (por ejemplo, la Recomendación 4 sobre formaci�
 ## Datos abiertos utilizados
 
 - Renfe Data (data.renfe.com): datos abiertos de Renfe, incluidos GTFS y GTFS-RT, licencia CC BY 4.0.
-- trenes.pro: visualización pública que reutiliza posiciones de Renfe.
 - Trenalia (trenalia.org): API con datos abiertos de Renfe y Adif, incluidas incidencias.
 
 Se pueden añadir PDF públicos (por ejemplo, el RCF consolidado del BOE) a la carpeta knowledge/ y ejecutar `make index` para incorporarlos a la base vectorial.

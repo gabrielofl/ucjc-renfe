@@ -105,7 +105,7 @@ navegador ──► gateway :8000 ──► agent :8003 ──► Ollama (modelo
               (UI + API)   │         │      └──► rag :8002 ──► Chroma + Ollama (embeddings)
                            │         └─► PostgreSQL (herramientas de solo lectura)
                            │
-                           └──► PostgreSQL ◄── collector :8001 ◄── trenes.pro y Trenalia
+                           └──► PostgreSQL ◄── collector :8001 ◄── Renfe y Trenalia
                                     ▲
                      models (una vez) ──► Ollama: descarga los modelos e informa del progreso
 ```
@@ -128,7 +128,8 @@ Todos los servicios Python usan la misma imagen; Docker Compose elige cuál ejec
 
 | Fuente | Qué aporta | Uso |
 |---|---|---|
-| [trenes.pro](https://trenes.pro/) (datos públicos de Renfe) | Posición, retraso, recorrido y próxima parada de los trenes Renfe de alta velocidad | Mapa, alertas, agente |
+| [Renfe Data](https://data.renfe.com/), tiempo real (GTFS Realtime) | Posición, retraso y próxima parada de los trenes Renfe de alta velocidad | Mapa, alertas, agente |
+| [Renfe Data](https://data.renfe.com/), horarios (GTFS) | Producto, paradas y horas de cada tren; se descarga una vez al día | Limpieza, recorrido, hora prevista |
 | [Trenalia](https://trenalia.org/api) | Horarios de Ouigo e Iryo; incidencias de Adif y Renfe | Mapa (posición estimada), CR-INC-01, agente |
 | IGR-RT del CNIG/IGN | 866 tramos de vía y 59 estaciones de alta velocidad | Mapa, colocación de trenes estimados, ubicación de incidencias |
 | Natural Earth | Límites de España | Fondo del mapa |
@@ -138,9 +139,10 @@ Todos los servicios Python usan la misma imagen; Docker Compose elige cuál ejec
 1. Números y fechas con formatos distintos se convierten a un solo tipo; las fechas, a UTC.
 2. Se descartan las posiciones fuera de la España peninsular.
 3. Los adelantos de más de 15 min se tratan como error del origen y el retraso queda sin dato.
-4. Solo se guardan los productos de alta velocidad (`HS_PRODUCTS`: AVE, Avant, AVE TGV y Avlo).
+4. Solo se guardan los productos de alta velocidad (`HS_PRODUCTS`: AVE, Avant, AVE TGV y AVLO), según el horario de Renfe.
 5. Los nombres de estación se acortan y se unifican.
-6. Las incidencias sin servicio asociado o de accesibilidad (ascensores) se descartan; las que no traen coordenadas se ubican por el nombre de la estación que citan; solo quedan las que nombran la alta velocidad o, si no son de Cercanías, están a menos de `INCIDENT_STATION_KM` de una de sus estaciones.
+6. Cada tren se cruza con su viaje completo en el horario: origen, destino, recorrido y hora prevista de la próxima parada (hora del horario más el retraso). Renfe repite algunos trenes, uno por tramo: queda uno por número.
+7. Las incidencias sin servicio asociado o de accesibilidad (ascensores) se descartan; las que no traen coordenadas se ubican por el nombre de la estación que citan; solo quedan las que nombran la alta velocidad o, si no son de Cercanías, están a menos de `INCIDENT_STATION_KM` de una de sus estaciones.
 
 El notebook explica cada paso y contiene su código; el collector ejecuta ese mismo código (`services/collector/cleaning.py`). La agrupación de avisos repetidos se hace después, en los detectores.
 
@@ -228,7 +230,9 @@ Todo se configura con variables de entorno. `.env.example` documenta las de desa
 | `DATA_MODE` | `auto` | `live`, `offline` o `auto` |
 | `POLL_SECONDS` | `30` | Frecuencia de lectura de las fuentes (s) |
 | `LOCAL_TZ` | `Europe/Madrid` | Zona horaria de los horarios |
-| `HS_PRODUCTS` | `2,3,25,28` | Códigos de producto Renfe de alta velocidad |
+| `RENFE_GTFS_RT_URL` | `https://gtfsrt.renfe.com` | Tiempo real de Renfe (posiciones y retrasos) |
+| `RENFE_GTFS_URL` | horarios de Renfe AV/LD | Horarios de Renfe (GTFS), descargados una vez al día |
+| `HS_PRODUCTS` | `AVE,AVANT,AVLO,AVE TGV` | Productos Renfe que se muestran, tal como los nombra el horario (`ALVIA` para añadir Alvia) |
 | `ESTIMATED_GROUPS` | `ouigo,iryo` | Operadores con posición estimada |
 | `INCIDENT_STATION_KM` | `5` | Distancia máxima de una incidencia a una estación de alta velocidad (km) |
 
@@ -256,7 +260,7 @@ make test
 make lint
 ```
 
-- **115 pruebas** en `tests/`: detectores, limpieza de datos (incluida la carga del notebook), grafo de vías, planificador, guardrails, flujo completo del agente, troceado del RAG, análisis de riesgo, descarga de modelos, decisiones y API del gateway.
+- **127 pruebas** en `tests/`: detectores, limpieza de datos (incluida la carga del notebook y los horarios de Renfe), grafo de vías, planificador, guardrails, flujo completo del agente, troceado del RAG, análisis de riesgo, descarga de modelos, decisiones y API del gateway.
 - Las pruebas unitarias no necesitan red, modelo ni base de datos: usan una red en memoria y un modelo de prueba.
 - Las marcadas `integration` usan el PostgreSQL de `DATABASE_URL` (el de `make`, en el puerto 5433) y se omiten si no está disponible.
 - **GitHub Actions** (`.github/workflows/ci.yml`) se ejecuta en cada push y pull request con tres trabajos: `lint` (ruff), `test` (todas las pruebas con un PostgreSQL de servicio) e `image` (construcción de la imagen y validación de `docker-compose.yml`).
@@ -293,7 +297,7 @@ docker-compose.yml  PostgreSQL, Ollama, el trabajo de modelos y los cuatro servi
 .github/workflows/  CI: lint, pruebas e imagen
 services/
   common/     configuración, base de datos, esquema SQL, métricas, decisiones sobre alertas, geometría
-  collector/  fuentes de datos, carga de la limpieza desde el notebook, detectores, grafo de vías para Ouigo e Iryo
+  collector/  fuentes de datos, carga de la limpieza desde el notebook, detectores, grafo de vías para dibujar los recorridos y situar Ouigo e Iryo
   rag/        troceado, embeddings e índice Chroma
   agent/      el asistente (ver «El agente»)
   models/     descarga de modelos con progreso y reparación
@@ -316,7 +320,7 @@ tests/        pruebas unitarias y de integración
 
 ### Limpieza de datos
 
-`notebooks/limpieza_datos.ipynb` contiene la limpieza de las fuentes en vivo, paso a paso: conversión de tipos y fechas, posiciones fuera de España, retrasos imposibles, selección de la alta velocidad, nombres de estación, trenes y, por último, incidencias. Cada paso tiene una explicación y a continuación su código.
+`notebooks/limpieza_datos.ipynb` contiene la limpieza de las fuentes en vivo, paso a paso: conversión de tipos y fechas, posiciones fuera de España, retrasos imposibles, nombres de estación, horarios de Renfe y selección de la alta velocidad, trenes y, por último, incidencias. Cada paso tiene una explicación y a continuación su código.
 
 El collector no tiene una copia de este código: `services/collector/cleaning.py` lee el notebook al arrancar y ejecuta sus celdas de código. Las celdas marcadas con la etiqueta `demo` no se ejecutan en el programa; solo muestran cada paso sobre una muestra real guardada en `notebooks/datos_ejemplo/` (13/12/2026). No necesita base de datos ni red:
 
@@ -334,7 +338,7 @@ jupyter nbconvert --to notebook --execute notebooks/analisis_riesgos_ave.ipynb -
 
 ## Fuentes, atribución y licencias
 
-- **Renfe** (posiciones, retrasos y recorridos de alta velocidad): datos públicos de Renfe servidos por [trenes.pro](https://trenes.pro/).
+- **Renfe** (posiciones, retrasos y horarios de alta velocidad): [Renfe Data](https://data.renfe.com/), datos abiertos de Renfe, CC BY 4.0.
 - **Ouigo e Iryo** (horarios) e **incidencias de Adif**: [Trenalia](https://trenalia.org/api), CC BY 4.0. Estos operadores no publican posición ni retraso: su posición se estima por horario y no generan alertas.
 - **Vías y estaciones:** IGR-RT del CNIG/IGN, CC BY 4.0 (`scripts/build_seed.py`).
 - **Límites:** [Natural Earth](https://www.naturalearthdata.com/), dominio público.
