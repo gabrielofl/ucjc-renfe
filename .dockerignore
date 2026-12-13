@@ -3,7 +3,8 @@
 .github
 var
 tests
-notebooks
+notebooks/*
+!notebooks/limpieza_datos.ipynb
 **/__pycache__
 .pytest_cache
 .ruff_cache

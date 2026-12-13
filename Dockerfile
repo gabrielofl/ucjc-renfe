@@ -12,6 +12,7 @@ RUN --mount=type=cache,target=/root/.cache/pip pip install -r requirements.txt
 COPY services ./services
 COPY frontend ./frontend
 COPY seed ./seed
+COPY notebooks/limpieza_datos.ipynb ./notebooks/
 
 RUN useradd --create-home --uid 1000 rail && mkdir -p /app/var && chown rail /app/var
 USER rail
