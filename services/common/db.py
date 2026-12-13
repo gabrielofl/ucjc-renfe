@@ -1,98 +1,154 @@
-import json, os
+"""PostgreSQL access shared by the services. Plain SQL, no ORM."""
+
+from __future__ import annotations
+
+import time
+from pathlib import Path
+from typing import Any
+
 import psycopg
 from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
+
+from . import config
+
+SCHEMA = Path(__file__).with_name("schema.sql")
+SCHEMA_LOCK = 7_310_001  # any constant: the advisory lock id used while applying the schema
 
 
-def connect():
-    return psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row)
+def connect() -> psycopg.Connection:
+    if not config.DATABASE_URL:
+        raise RuntimeError("DATABASE_URL no está definida: copia .env.example a .env (o usa docker compose)")
+    return psycopg.connect(config.DATABASE_URL, row_factory=dict_row, autocommit=True)
 
 
-def save_etl_source(records, report):
-    from common.store import persist_postgres_source
+def wait_and_init(retries: int = 30) -> None:
+    """Wait for Postgres (it may start after the service) and apply the schema.
 
-    with connect() as db:
-        return persist_postgres_source(db, records, report)
-
-
-def save_latest(rows):
-    if not rows:
-        return 0
-    sql = """INSERT INTO train_latest(route_id,train_id,trip_id,lat,lon,status,stop_id,observed_at,source)
-    VALUES(%(route_id)s,%(train_id)s,%(trip_id)s,%(lat)s,%(lon)s,%(status)s,%(stop_id)s,%(observed_at)s,%(source)s)
-    ON CONFLICT(route_id,train_id) DO UPDATE SET trip_id=excluded.trip_id,lat=excluded.lat,lon=excluded.lon,status=excluded.status,stop_id=excluded.stop_id,observed_at=excluded.observed_at,source=excluded.source"""
-    with connect() as db, db.cursor() as cur:
-        cur.executemany(sql, rows)
-        cur.execute(
-            "DELETE FROM train_latest WHERE observed_at < now() - interval '7 days'"
-        )
-    return len(rows)
-
-
-def latest(route_id):
-    with connect() as db, db.cursor() as cur:
-        cur.execute(
-            "SELECT route_id,train_id,trip_id,lat,lon,status,stop_id,observed_at,source FROM train_latest WHERE route_id=%s AND observed_at > now() - interval '2 minutes' ORDER BY observed_at DESC LIMIT 100",
-            (route_id,),
-        )
-        return [dict(r) for r in cur.fetchall()]
+    Every service calls this at startup. On an empty database they would race on CREATE TABLE IF NOT EXISTS
+    (it is not safe concurrently), so an advisory lock lets one service at a time apply the schema."""
+    for attempt in range(retries):
+        try:
+            with connect() as c:
+                c.execute("SELECT pg_advisory_lock(%s)", (SCHEMA_LOCK,))
+                try:
+                    c.execute(SCHEMA.read_text(encoding="utf-8"))
+                finally:
+                    c.execute("SELECT pg_advisory_unlock(%s)", (SCHEMA_LOCK,))
+            return
+        except psycopg.OperationalError:
+            if attempt == retries - 1:
+                raise
+            time.sleep(1)
 
 
-def save_route_stations(route_id, schedule):
-    rows = []
-    for variant_no, variant in enumerate(schedule.get("station_variants", [])):
-        for sequence, station in enumerate(variant):
-            rows.append(
-                (
-                    route_id,
-                    variant_no,
-                    sequence,
-                    station["stop_id"],
-                    station["name"],
-                    station["lat"],
-                    station["lon"],
-                )
-            )
-    with connect() as db, db.cursor() as cur:
-        cur.execute("DELETE FROM route_stations WHERE route_id=%s", (route_id,))
-        cur.executemany(
-            "INSERT INTO route_stations(route_id,variant_no,stop_sequence,stop_id,name,lat,lon) VALUES(%s,%s,%s,%s,%s,%s,%s)",
-            rows,
-        )
+def _clean(row: dict) -> dict:
+    return {k: (v.isoformat() if hasattr(v, "isoformat") else v) for k, v in row.items()}
 
 
-def route_stations(route_id):
-    with connect() as db, db.cursor() as cur:
-        cur.execute(
-            "SELECT variant_no,stop_sequence,stop_id,name,lat,lon FROM route_stations WHERE route_id=%s ORDER BY variant_no,stop_sequence",
-            (route_id,),
-        )
-        grouped = {}
-        unique = {}
-        for r in cur.fetchall():
-            d = dict(r)
-            variant = d.pop("variant_no")
-            d.pop("stop_sequence")
-            grouped.setdefault(variant, []).append(d)
-            unique[d["stop_id"]] = d
-        return {
-            "stations": list(unique.values()),
-            "station_variants": list(grouped.values()),
-        }
+def query(sql: str, args: tuple | dict = ()) -> list[dict]:
+    with connect() as c:
+        return [_clean(r) for r in c.execute(sql, args).fetchall()]
 
 
-def save_scenario(scenario_id, payload):
-    with connect() as db, db.cursor() as cur:
-        cur.execute(
-            "INSERT INTO synthetic_scenarios(scenario_id,route_id,payload) VALUES(%s,%s,%s) ON CONFLICT(scenario_id) DO UPDATE SET payload=excluded.payload,created_at=now()",
-            (scenario_id, payload["route_id"], json.dumps(payload)),
-        )
+def execute(sql: str, args: tuple | dict = ()) -> int:
+    with connect() as c:
+        return c.execute(sql, args).rowcount
 
 
-def scenario(scenario_id):
-    with connect() as db, db.cursor() as cur:
-        cur.execute(
-            "SELECT payload FROM synthetic_scenarios WHERE scenario_id=%s",
-            (scenario_id,),
-        )
-        row = cur.fetchone()
-        return dict(row["payload"]) if row else None
+def jsonb(value: Any) -> Jsonb:
+    return Jsonb(value)
+
+
+# ------------------------------------------------------------- service status
+def set_status(step: str, label: str, state: str, detail: str = "", progress: float | None = None) -> None:
+    """state: pending | working | ready | skipped | error. progress: 0..1 when the step can measure it."""
+    execute(
+        """INSERT INTO service_status(step,label,state,detail,progress,updated_at) VALUES(%s,%s,%s,%s,%s,now())
+           ON CONFLICT(step) DO UPDATE SET label=excluded.label, state=excluded.state,
+             detail=excluded.detail, progress=excluded.progress, updated_at=now()""",
+        (step, label, state, detail[:300], progress),
+    )
+
+
+# --------------------------------------------------------------------- reads
+def trains(min_delay: int | None = None) -> list[dict]:
+    if min_delay is None:
+        return query("SELECT * FROM trains ORDER BY delay_min DESC NULLS LAST, id")
+    return query("SELECT * FROM trains WHERE delay_min >= %s ORDER BY delay_min DESC", (min_delay,))
+
+
+def train(train_id: str) -> dict | None:
+    rows = query("SELECT * FROM trains WHERE id=%s", (train_id,))
+    return rows[0] if rows else None
+
+
+def history(train_id: str, minutes: int = 30) -> list[dict]:
+    return query(
+        """SELECT observed_at, lat, lon, delay_min FROM positions
+           WHERE train_id=%s AND observed_at >= now() - make_interval(mins => %s) ORDER BY observed_at""",
+        (train_id, minutes),
+    )
+
+
+def positions_since(minutes: int = 30) -> list[dict]:
+    """Every stored GPS position of the last N minutes (input of the risk analysis)."""
+    return query("""SELECT train_id, observed_at, lat, lon, delay_min FROM positions
+                    WHERE observed_at >= now() - make_interval(mins => %s) ORDER BY train_id, observed_at""", (minutes,))
+
+
+def incidents() -> list[dict]:
+    return query("SELECT * FROM incidents WHERE active ORDER BY severity DESC NULLS LAST, observed_at DESC")
+
+
+_LEVEL = "CASE level WHEN 'critical' THEN 0 WHEN 'warning' THEN 1 ELSE 2 END"
+
+
+def alerts(include_closed: bool = False) -> list[dict]:
+    where = "" if include_closed else "WHERE status != 'closed'"
+    return query(f"SELECT * FROM alerts {where} ORDER BY {_LEVEL}, updated_at DESC")
+
+
+def alert(alert_id: str) -> dict | None:
+    rows = query("SELECT * FROM alerts WHERE id=%s", (alert_id,))
+    return rows[0] if rows else None
+
+
+def nearest_station(lat: float, lon: float) -> dict | None:
+    rows = query(
+        """SELECT name, code, lat, lon,
+                  111.0 * sqrt(power(lat-%s,2) + power((lon-%s)*cos(radians(%s)),2)) AS km
+           FROM stations ORDER BY km LIMIT 1""",
+        (lat, lon, lat),
+    )
+    return rows[0] if rows else None
+
+
+def network_summary() -> dict:
+    row = query(
+        """SELECT count(*) FILTER (WHERE NOT estimated) AS trains,
+                  count(*) FILTER (WHERE estimated) AS estimated_trains,
+                  count(delay_min) AS with_delay,
+                  round(avg(delay_min)::numeric, 1)::float AS avg_delay_min, max(delay_min) AS max_delay_min,
+                  count(*) FILTER (WHERE delay_min >= 15) AS delayed_15,
+                  round(100.0 * count(*) FILTER (WHERE delay_min < 5) / nullif(count(delay_min),0), 1)::float
+                    AS punctuality_pct,
+                  max(source) AS data_source
+           FROM trains"""
+    )[0]
+    row["active_incidents"] = query("SELECT count(*) AS n FROM incidents WHERE active")[0]["n"]
+    row["open_alerts"] = query("SELECT count(*) AS n FROM alerts WHERE status='open'")[0]["n"]
+    last = query("SELECT ts FROM source_runs ORDER BY id DESC LIMIT 1")
+    row["last_update"] = last[0]["ts"] if last else None
+    return row
+
+
+def log_chat(question: str, mode: str, refused: bool, steps: list[dict], latency_ms: int,
+             prompt_tokens: int = 0, completion_tokens: int = 0) -> None:
+    execute(
+        """INSERT INTO chat_log(question,mode,refused,steps,latency_ms,prompt_tokens,completion_tokens)
+           VALUES(%s,%s,%s,%s,%s,%s,%s)""",
+        (question[:500], mode, refused, Jsonb(steps), latency_ms, prompt_tokens, completion_tokens),
+    )
+
+

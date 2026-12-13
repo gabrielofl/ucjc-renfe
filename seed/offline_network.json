@@ -1,0 +1,58 @@
+{
+  "_note": "Red sintética para el modo offline. Coordenadas aproximadas de estaciones reales; trenes, retrasos e incidencias son SIMULADOS.",
+  "stations": {
+    "MAD": ["Madrid Puerta de Atocha", 40.4066, -3.6892],
+    "CRE": ["Ciudad Real", 38.9856, -3.9271],
+    "PUE": ["Puertollano", 38.6866, -4.1074],
+    "COR": ["Córdoba", 37.8885, -4.7894],
+    "SEV": ["Sevilla Santa Justa", 37.3917, -5.9754],
+    "ANT": ["Antequera Santa Ana", 37.0397, -4.5739],
+    "MAL": ["Málaga María Zambrano", 36.7118, -4.4317],
+    "GUA": ["Guadalajara-Yebes", 40.5953, -3.1756],
+    "CAL": ["Calatayud", 41.3531, -1.6413],
+    "ZAR": ["Zaragoza Delicias", 41.6587, -0.9112],
+    "LLE": ["Lleida Pirineus", 41.6206, 0.6327],
+    "TAR": ["Camp de Tarragona", 41.1095, 1.1874],
+    "BCN": ["Barcelona Sants", 41.3790, 2.1400],
+    "CUE": ["Cuenca Fernando Zóbel", 40.0414, -2.1449],
+    "VAL": ["València Joaquín Sorolla", 39.4596, -0.3826],
+    "ALB": ["Albacete Los Llanos", 38.9988, -1.8494],
+    "ALC": ["Alicante", 38.3447, -0.4952],
+    "SEG": ["Segovia Guiomar", 40.9128, -4.0960],
+    "VLL": ["Valladolid Campo Grande", 41.6436, -4.7270]
+  },
+  "routes": [
+    {"id": "MAD-SEV", "stops": ["MAD", "CRE", "PUE", "COR", "SEV"], "minutes": 150},
+    {"id": "MAD-MAL", "stops": ["MAD", "CRE", "PUE", "COR", "ANT", "MAL"], "minutes": 165},
+    {"id": "MAD-BCN", "stops": ["MAD", "GUA", "CAL", "ZAR", "LLE", "TAR", "BCN"], "minutes": 170},
+    {"id": "MAD-VAL", "stops": ["MAD", "CUE", "VAL"], "minutes": 110},
+    {"id": "MAD-ALC", "stops": ["MAD", "CUE", "ALB", "ALC"], "minutes": 140},
+    {"id": "MAD-VLL", "stops": ["MAD", "SEG", "VLL"], "minutes": 60}
+  ],
+  "trains": [
+    {"id": "AVE 02071", "route": "MAD-SEV", "offset": 0.10, "delay": 0},
+    {"id": "AVE 02092", "route": "MAD-SEV", "offset": 0.55, "delay": 3, "reverse": true},
+    {"id": "AVE 02113", "route": "MAD-SEV", "offset": 0.62, "delay": 6},
+    {"id": "AVLO 06213", "route": "MAD-SEV", "offset": 0.623, "delay": 2},
+    {"id": "AVE 02640", "route": "MAD-MAL", "offset": 0.30, "delay": 1},
+    {"id": "AVE 02661", "route": "MAD-MAL", "offset": 0.75, "delay": 9, "reverse": true},
+    {"id": "AVE 03141", "route": "MAD-BCN", "offset": 0.20, "delay": 8, "growing": true},
+    {"id": "AVE 03162", "route": "MAD-BCN", "offset": 0.48, "delay": 0},
+    {"id": "AVE 03173", "route": "MAD-BCN", "offset": 0.80, "delay": 4, "reverse": true},
+    {"id": "AVLO 06371", "route": "MAD-BCN", "offset": 0.66, "delay": 21},
+    {"id": "AVE 05121", "route": "MAD-VAL", "offset": 0.35, "delay": 0},
+    {"id": "AVE 05142", "route": "MAD-VAL", "offset": 0.70, "delay": 2, "reverse": true},
+    {"id": "ALVIA 04191", "route": "MAD-ALC", "offset": 0.40, "delay": 33},
+    {"id": "AVE 04210", "route": "MAD-ALC", "offset": 0.85, "delay": 1, "reverse": true},
+    {"id": "AVANT 08251", "route": "MAD-VLL", "offset": 0.50, "delay": 0},
+    {"id": "AVE 04081", "route": "MAD-VLL", "offset": 0.20, "delay": 5, "reverse": true}
+  ],
+  "incidents": [
+    {"id": "sim-inc-001", "title": "Incidencia en la infraestructura entre Puertollano y Córdoba",
+     "detail": "SIMULADO. Limitación temporal de velocidad por trabajos de mantenimiento en la línea Madrid-Sevilla.",
+     "line": "LAV Madrid-Sevilla", "lat": 38.20, "lon": -4.50},
+    {"id": "sim-inc-002", "title": "Avería de material rodante en Zaragoza Delicias",
+     "detail": "SIMULADO. Tren detenido en andén; posibles afecciones a circulaciones Madrid-Barcelona.",
+     "line": "LAV Madrid-Barcelona", "lat": 41.6587, "lon": -0.9112}
+  ]
+}

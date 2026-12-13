@@ -1,24 +1,13 @@
-__pycache__/
-**/__pycache__/
-*.py[cod]
-.DS_Store
+# Local configuration and secrets
 .env
-.env.*
-!.env.example
+
+# Runtime data (Postgres runs in Docker; Chroma is rebuilt from seed/ on start)
+var/
+
+# Python / tooling
+__pycache__/
+*.py[cod]
 .venv/
 .pytest_cache/
-.mypy_cache/
 .ruff_cache/
-build/
-dist/
-*.docx
-docs/
-runpod/
-scripts/initial_public_commits.sh
-frontend/data/rail_network.geojson
-backend/data/*
-!backend/data/sample.json
-backend/data/chroma/
-backend/data/source_snapshots/
-backend/data/normalized/
-backend/knowledge/*.pdf
+.ipynb_checkpoints/
